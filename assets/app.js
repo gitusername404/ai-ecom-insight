@@ -133,7 +133,7 @@
     for (i = 0; i < nDays; i++) { dayUsers.push(new Set()); dayBuyUsers.push(new Set()); }
 
     var hourMatrix = [];
-    for (i = 0; i < nDays; i++) hourMatrix.push(new Float64Array(24));
+    for (i = 0; i < nDays; i++) hourMatrix.push(new Array(24).fill(0));
 
     var userFlag = new Uint8Array(slot);      // 1=pv 2=cart/fav 4=buy
     var firstDay = new Int32Array(slot);      // 0 表示未见过
@@ -218,7 +218,7 @@
     }
 
     /* 时段汇总 */
-    var hourTotal = new Float64Array(24);
+    var hourTotal = new Array(24).fill(0);
     for (i = 0; i < nDays; i++) {
       for (var h = 0; h < 24; h++) hourTotal[h] += hourMatrix[i][h];
     }
@@ -226,9 +226,9 @@
     for (h = 1; h < 24; h++) if (hourTotal[h] > hourTotal[peakHour]) peakHour = h;
 
     /* 留存矩阵：按首次活跃日分组 */
-    var cohortSize = new Float64Array(nDays);
+    var cohortSize = new Array(nDays).fill(0);
     var cohortBack = [];
-    for (i = 0; i < nDays; i++) cohortBack.push(new Uint16Array(nDays));
+    for (i = 0; i < nDays; i++) cohortBack.push(new Array(nDays).fill(0));
 
     userList.forEach(function (u) {
       var cDay = firstDay[u] - minDay;
@@ -319,7 +319,6 @@
         cohortBack: cohortBack,
         d1Rate: d1Rate
       },
-      cats: catArr,
       topCats: topCats,
       cr5Share: cr5Share,
       totalPv: totalPv,
@@ -910,6 +909,8 @@
     var insights = buildInsights(m);
     state.metrics = m;
     state.insights = insights;
+    window.__metrics = m;      // 供导出脚本读取，便于生成预聚合结果
+    window.__rows = state.rows;
     renderInsights(insights);
 
     var tbodyCount = Math.min(100, rows);
@@ -920,7 +921,6 @@
   }
 
   function renderTable(m) {
-    var d = state.rows;
     var table = $('dataTable');
     table.innerHTML = '';
     var thead = document.createElement('thead');
@@ -932,18 +932,25 @@
     table.appendChild(thead);
 
     var tbody = document.createElement('tbody');
-    var n = Math.min(100, d.len);
-    for (var i = 0; i < n; i++) {
+
+    function addRow(u, it, ca, b, t) {
       var row = document.createElement('tr');
-      row.appendChild(el('td', null, d.uid[i]));
-      row.appendChild(el('td', null, d.iid[i]));
-      row.appendChild(el('td', null, d.cid[i]));
-      var b = document.createElement('td');
-      b.textContent = BEHAVIOR_LABEL[d.beh[i]];
-      row.appendChild(b);
-      row.appendChild(el('td', null, d.ts[i]));
+      row.appendChild(el('td', null, u));
+      row.appendChild(el('td', null, it));
+      row.appendChild(el('td', null, ca));
+      row.appendChild(el('td', null, BEHAVIOR_LABEL[b]));
+      row.appendChild(el('td', null, t));
       tbody.appendChild(row);
     }
+
+    if (state.preview && state.preview.length) {
+      state.preview.forEach(function (r) { addRow(r[0], r[1], r[2], r[3], r[4]); });
+    } else if (state.rows) {
+      var d = state.rows;
+      var n = Math.min(100, d.len);
+      for (var i = 0; i < n; i++) addRow(d.uid[i], d.iid[i], d.cid[i], d.beh[i], d.ts[i]);
+    }
+
     table.appendChild(tbody);
   }
 
@@ -1125,7 +1132,36 @@
     ['chartTrend', 'chartFunnel', 'chartHeat', 'chartRetention', 'chartCategory', 'chartSegment']
       .forEach(function (id) { chartLoading(id); });
 
-    fetch('data/UserBehavior_sample.csv')
+    loadSummary()
+      .catch(function (e) {
+        console.warn('预聚合数据不可用，回退到原始 CSV：', e.message);
+        return loadCSV();
+      })
+      .catch(function (e) {
+        $('heroTitle').textContent = '示例数据加载失败';
+        $('heroSub').textContent =
+          '如果是在本地直接双击打开的页面，浏览器会拦截本地文件读取。' +
+          '请在本目录执行 python -m http.server 8000 后访问 http://localhost:8000 。';
+        console.error(e);
+      });
+  }
+
+  // 优先读取预聚合结果：几十 KB，首屏秒开；缺失时回退到原始 CSV 现场计算
+  function loadSummary() {
+    return fetch('data/summary.json')
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (s) {
+        state.meta = { name: '淘宝用户行为示例' };
+        state.preview = s.preview || [];
+        renderAll(s.metrics);
+      });
+  }
+
+  function loadCSV() {
+    return fetch('data/UserBehavior_sample.csv')
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.text();
@@ -1135,13 +1171,6 @@
         state.rows = parsed;
         state.meta = { name: '淘宝用户行为示例' };
         renderAll(analyze(parsed));
-      })
-      .catch(function (e) {
-        $('heroTitle').textContent = '示例数据加载失败';
-        $('heroSub').textContent =
-          '如果是在本地直接双击打开的页面，浏览器会拦截本地文件读取。' +
-          '请在本目录执行 python -m http.server 8000 后访问 http://localhost:8000 。';
-        console.error(e);
       });
   }
 
