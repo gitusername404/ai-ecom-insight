@@ -1,0 +1,8 @@
+# 全量数据与中间文件，不纳入仓库
+data/UserBehavior_raw.csv
+data/*.zip
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+node_modules/

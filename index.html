@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 电商用户行为洞察助手</title>
+<meta name="description" content="基于淘宝用户行为日志的电商运营诊断工具：自动计算流量、转化、留存与用户分层指标，并生成可执行的运营建议。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">AI</div>
+    <div class="brand-text">
+      <h1>电商用户行为洞察助手</h1>
+      <p>从行为日志到运营建议，一次上传自动诊断</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <div class="dataset-chip" id="datasetChip">
+      <span class="dot"></span>
+      <span id="datasetName">正在加载示例数据…</span>
+    </div>
+    <label class="btn btn-ghost" for="fileInput">上传 CSV</label>
+    <input type="file" id="fileInput" accept=".csv" hidden>
+    <button class="btn btn-primary" id="llmBtn">AI 解读</button>
+  </div>
+</header>
+
+<main>
+
+  <section class="hero" id="hero">
+    <div class="hero-text">
+      <p class="eyebrow">数据概览</p>
+      <h2 id="heroTitle">正在解析行为日志…</h2>
+      <p class="hero-sub" id="heroSub">首次加载需要解析约 50 万条记录，请稍候。</p>
+    </div>
+    <div class="hero-meta" id="heroMeta"></div>
+  </section>
+
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3>行为趋势</h3>
+        <div class="card-tools">
+          <button class="tab is-active" data-trend="pv">浏览量</button>
+          <button class="tab" data-trend="uv">活跃用户</button>
+          <button class="tab" data-trend="buy">成交用户</button>
+        </div>
+      </div>
+      <div class="chart" id="chartTrend"></div>
+      <p class="card-note" id="noteTrend"></p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>转化漏斗</h3>
+        <span class="tag">用户级去重</span>
+      </div>
+      <div class="chart" id="chartFunnel"></div>
+      <p class="card-note" id="noteFunnel"></p>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3>活跃时段分布</h3>
+        <span class="tag">行为量</span>
+      </div>
+      <div class="chart tall" id="chartHeat"></div>
+      <p class="card-note">颜色越深表示该时段行为越密集，可用于安排推送与投放。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>次日留存</h3>
+        <span class="tag">按首次活跃日分组</span>
+      </div>
+      <div class="chart tall" id="chartRetention"></div>
+      <p class="card-note">首日活跃人群在后续各天的回访比例。</p>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3>品类表现</h3>
+        <span class="tag">TOP 10 按浏览量</span>
+      </div>
+      <div class="chart tall" id="chartCategory"></div>
+      <p class="card-note" id="noteCategory"></p>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>用户价值分层</h3>
+        <span class="tag">R × F</span>
+      </div>
+      <div class="chart tall" id="chartSegment"></div>
+      <p class="card-note">R 为最近一次成交距窗口末的天数，F 为成交次数；按中位数切分。</p>
+    </div>
+  </section>
+
+  <section class="card insight-card">
+    <div class="card-head">
+      <h3>AI 洞察与运营建议</h3>
+      <div class="card-tools">
+        <span class="tag" id="insightSource">规则引擎</span>
+        <button class="btn btn-small" id="copyInsight">复制全文</button>
+      </div>
+    </div>
+    <div id="insightList" class="insight-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h3>数据明细</h3>
+      <div class="card-tools">
+        <span class="tag" id="tableCount"></span>
+        <button class="btn btn-small" id="toggleTable">展开</button>
+      </div>
+    </div>
+    <div class="table-wrap" id="tableWrap" hidden>
+      <table class="data-table" id="dataTable"></table>
+    </div>
+    <p class="card-note">仅展示前 100 行，用于核对字段与数据质量。</p>
+  </section>
+
+</main>
+
+<footer>
+  <p>数据来源：阿里云天池 User Behavior Data from Taobao for Recommendation（CC BY-NC-SA 4.0），
+     <a href="https://tianchi.aliyun.com/dataset/649" target="_blank" rel="noopener">数据集主页</a>。</p>
+  <p>全部指标在浏览器本地计算，原始数据不上传任何服务器。</p>
+</footer>
+
+<div class="drawer" id="llmDrawer" hidden>
+  <div class="drawer-mask" data-close></div>
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <h3>接入大模型生成解读</h3>
+      <button class="icon-btn" data-close aria-label="关闭">×</button>
+    </div>
+    <p class="drawer-tip">
+      密钥只保存在你自己的浏览器里，不会写入代码或提交到仓库。不填也能用，页面会用内置规则生成结论。
+    </p>
+    <label class="field">
+      <span>接口地址</span>
+      <input id="llmBase" type="text" placeholder="https://api.deepseek.com/v1/chat/completions">
+    </label>
+    <label class="field">
+      <span>模型名称</span>
+      <input id="llmModel" type="text" placeholder="deepseek-chat">
+    </label>
+    <label class="field">
+      <span>API Key</span>
+      <input id="llmKey" type="password" placeholder="sk-...">
+    </label>
+    <div class="drawer-actions">
+      <button class="btn btn-ghost" data-close>取消</button>
+      <button class="btn btn-primary" id="llmRun">生成解读</button>
+    </div>
+    <p class="drawer-status" id="llmStatus"></p>
+  </div>
+</div>
+
+<script src="assets/vendor/echarts.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

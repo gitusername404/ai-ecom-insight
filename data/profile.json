@@ -1,0 +1,49 @@
+{
+  "source": "UserBehavior.csv",
+  "source_size_gb": 3.42,
+  "window": {
+    "start": "2017-11-25",
+    "end": "2017-12-03",
+    "timezone": "Asia/Shanghai"
+  },
+  "sample": {
+    "users": 5000,
+    "rows": 512455,
+    "items": 246047,
+    "categories": 5031,
+    "behaviors": {
+      "cart": 27708,
+      "pv": 459596,
+      "buy": 10131,
+      "fav": 15020
+    },
+    "rows_per_user_median": 76,
+    "rows_per_user_mean": 102.49,
+    "days": {
+      "2017-11-25": 53700,
+      "2017-11-26": 55568,
+      "2017-11-27": 50801,
+      "2017-11-28": 49858,
+      "2017-11-29": 52444,
+      "2017-11-30": 53786,
+      "2017-12-01": 55272,
+      "2017-12-02": 70815,
+      "2017-12-03": 70211
+    }
+  },
+  "full": {
+    "total_lines": 100150807,
+    "valid_lines": 100095231,
+    "outside_window": 55576,
+    "bad_lines": 0,
+    "users": 987991,
+    "behaviors": {
+      "pv": 89660688,
+      "fav": 2888258,
+      "buy": 2015839,
+      "cart": 5530446
+    }
+  },
+  "generated_at": "2026-11-29 14:52:06",
+  "seed": 42
+}
