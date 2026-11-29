@@ -99,6 +99,18 @@ async function main() {
   }
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
 
+  let canvases = 0;
+  for (let i = 0; i < 60; i++) {
+    const r = await send('Runtime.evaluate', {
+      expression: `document.querySelectorAll('.chart canvas').length`,
+      returnByValue: true
+    });
+    canvases = r.result.value || 0;
+    if (canvases >= 6) break;
+    await sleep(500);
+  }
+  const elapsedCharts = ((Date.now() - t0) / 1000).toFixed(1);
+
   const info = await send('Runtime.evaluate', {
     expression: `JSON.stringify({
       title: (document.getElementById('heroTitle')||{}).textContent,
@@ -115,7 +127,7 @@ async function main() {
   });
   fs.writeFileSync(OUT, Buffer.from(shot.data, 'base64'));
 
-  console.log('等待用时 ' + elapsed + 's，匹配元素 ' + count + ' 个');
+  console.log('文字指标 ' + elapsed + 's，图表完成 ' + elapsedCharts + 's（' + canvases + '/6）');
   console.log(info.result.value);
   if (logs.length) console.log('页面错误：\n' + logs.join('\n'));
   console.log('截图：' + OUT);

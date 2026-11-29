@@ -47,7 +47,8 @@
   }
 
   function dayToDate(dayIdx) {
-    var d = new Date((dayIdx * DAY_SEC - TZ_SEC) * 1000);
+    // dayIdx 是按北京时间切出来的日序号，其 0 点对应 dayIdx*86400 秒（UTC）
+    var d = new Date(dayIdx * DAY_SEC * 1000);
     var m = ('0' + (d.getUTCMonth() + 1)).slice(-2);
     var dd = ('0' + d.getUTCDate()).slice(-2);
     return m + '-' + dd;
@@ -331,17 +332,32 @@
     };
   }
 
+  /* ---------------- 图表库按需加载 ---------------- */
+
+  var echartsPromise = null;
+
+  function ensureEcharts() {
+    if (window.echarts) return Promise.resolve();
+    if (echartsPromise) return echartsPromise;
+    echartsPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'assets/vendor/echarts.min.js';
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('图表库加载失败')); };
+      document.head.appendChild(s);
+    });
+    return echartsPromise;
+  }
+
   /* ---------------- 图表 ---------------- */
 
   function getChart(id) {
     if (!charts[id]) {
-      charts[id] = echarts.init(document.getElementById(id), null, { renderer: 'canvas' });
+      var box = document.getElementById(id);
+      if (box) box.textContent = '';
+      charts[id] = echarts.init(box, null, { renderer: 'canvas' });
     }
     return charts[id];
-  }
-
-  function chartLoading(id) {
-    getChart(id).showLoading({ text: '', color: COLORS.blue, maskColor: 'rgba(255,255,255,0.6)' });
   }
 
   function renderTrend(m) {
@@ -899,13 +915,6 @@
       grid.appendChild(card);
     });
 
-    renderTrend(m);
-    renderFunnel(m);
-    renderHeat(m);
-    renderRetention(m);
-    renderCategory(m);
-    renderSegment(m);
-
     var insights = buildInsights(m);
     state.metrics = m;
     state.insights = insights;
@@ -918,6 +927,20 @@
     renderTable(m);
 
     $('datasetName').textContent = state.meta.name + ' · ' + fmtNum(rows) + ' 行';
+
+    // 文字结论先出，图表库随后异步加载，避免 1MB 脚本挡住首屏
+    ensureEcharts()
+      .then(function () { renderCharts(m); })
+      .catch(function (e) { console.error(e); });
+  }
+
+  function renderCharts(m) {
+    renderTrend(m);
+    renderFunnel(m);
+    renderHeat(m);
+    renderRetention(m);
+    renderCategory(m);
+    renderSegment(m);
   }
 
   function renderTable(m) {
@@ -1087,7 +1110,7 @@
         document.querySelectorAll('[data-trend]').forEach(function (b) { b.classList.remove('is-active'); });
         btn.classList.add('is-active');
         state.trendMetric = btn.getAttribute('data-trend');
-        if (state.metrics) renderTrend(state.metrics);
+        if (state.metrics && window.echarts) renderTrend(state.metrics);
       });
     });
 
@@ -1130,7 +1153,10 @@
   function boot() {
     bind();
     ['chartTrend', 'chartFunnel', 'chartHeat', 'chartRetention', 'chartCategory', 'chartSegment']
-      .forEach(function (id) { chartLoading(id); });
+      .forEach(function (id) {
+        var box = document.getElementById(id);
+        if (box) box.textContent = '图表加载中…';
+      });
 
     loadSummary()
       .catch(function (e) {
